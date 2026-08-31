@@ -1,0 +1,81 @@
+# =============================================================================
+# Agente de Análise Financeira — Docker Compose
+# =============================================================================
+# Inicia a aplicação FastAPI e o n8n com um único comando:
+#
+#   docker compose up -d
+#
+# Pré-requisito: copiar .env.example para .env e preencher as variáveis.
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # app — Agente de Análise Financeira (FastAPI + LangGraph)
+  # ---------------------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agente-analise-financeira
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      # Persistência granular dos dados entre reinicializações do container
+      - ./data/chroma_db:/app/data/chroma_db
+      - ./data/financial_cache:/app/data/financial_cache
+      - ./data/checkpoints:/app/data/checkpoints
+    networks:
+      - agente-network
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # n8n — Plataforma Low-Code (Self-Hosted)
+  # Acesse a UI em: http://localhost:5678
+  # ---------------------------------------------------------------------------
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: agente-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Autenticação básica — valores lidos do arquivo .env
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD}
+      # URL base para webhooks internos apontarem para o serviço app
+      - WEBHOOK_URL=http://app:8000
+      # Fuso horário padrão para execuções agendadas
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+    volumes:
+      # Volume nomeado para persistência dos workflows, credenciais e execuções
+      - n8n_data:/home/node/.n8n
+    networks:
+      - agente-network
+    depends_on:
+      - app
+
+# =============================================================================
+# Volumes globais
+# =============================================================================
+volumes:
+  # Volume nomeado gerenciado pelo Docker para o n8n
+  n8n_data:
+    driver: local
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  # Rede interna para comunicação entre os serviços (app ↔ n8n)
+  agente-network:
+    driver: bridge

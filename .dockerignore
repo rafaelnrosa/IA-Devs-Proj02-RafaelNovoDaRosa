@@ -1,0 +1,64 @@
+# =============================================================================
+# .dockerignore — Agente de Análise Financeira
+# =============================================================================
+# Exclui arquivos desnecessários do contexto de build Docker,
+# reduzindo o tamanho do contexto enviado ao daemon e evitando
+# que segredos locais entrem na imagem.
+# =============================================================================
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Bytecode Python (gerado em runtime, não deve ir para a imagem)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pyw
+
+# Cache de ferramentas Python
+*.egg-info/
+*.egg
+.eggs/
+dist/
+build/
+
+# Controle de versão
+.git/
+.gitignore
+.gitattributes
+
+# Testes (não são necessários em produção)
+tests/
+
+# Dados persistidos localmente (montados via volume em runtime)
+data/
+
+# Documentação e evidências
+docs/
+
+# IDEs e editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Kiro (metadados do ambiente de desenvolvimento)
+.kiro/
+
+# CI/CD
+.github/
+
+# Ferramentas de qualidade de código
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

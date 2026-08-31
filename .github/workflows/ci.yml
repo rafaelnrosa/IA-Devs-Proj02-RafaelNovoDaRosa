@@ -1,0 +1,78 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  pipeline:
+    name: Lint → Test → Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      # ── Step 1: Lint ────────────────────────────────────────────────────
+      - name: Lint with ruff
+        run: ruff check app/ tests/ --output-format=github
+
+      - name: Type check with mypy
+        run: mypy app/ --ignore-missing-imports
+        continue-on-error: true  # type hints may be incomplete in early stages
+
+      # ── Step 2: Unit tests ──────────────────────────────────────────────
+      - name: Unit tests
+        env:
+          API_SECRET_TOKEN: test-token-ci-pipeline-1234567890
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'test-key' }}
+          MODEL_PROVIDER: openai
+        run: |
+          pytest tests/unit/ -v --tb=short \
+            --junitxml=reports/unit-results.xml
+
+      # ── Step 3: Integration tests ────────────────────────────────────────
+      - name: Integration tests
+        env:
+          API_SECRET_TOKEN: test-token-ci-pipeline-1234567890
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'test-key' }}
+          MODEL_PROVIDER: openai
+        run: |
+          pytest tests/integration/ -v --tb=short \
+            --junitxml=reports/integration-results.xml
+
+      # ── Step 4: E2E tests ────────────────────────────────────────────────
+      - name: E2E tests
+        env:
+          API_SECRET_TOKEN: test-token-ci-pipeline-1234567890
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'test-key' }}
+          MODEL_PROVIDER: openai
+        run: |
+          pytest tests/e2e/ -v --tb=short \
+            --junitxml=reports/e2e-results.xml
+
+      # ── Step 5: Build check ──────────────────────────────────────────────
+      - name: Build check
+        env:
+          API_SECRET_TOKEN: test-token-ci-pipeline-1234567890
+        run: python -c "from app.main import app; print('Build OK')"
+
+      # ── Step 6: Upload test reports ──────────────────────────────────────
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+          retention-days: 14

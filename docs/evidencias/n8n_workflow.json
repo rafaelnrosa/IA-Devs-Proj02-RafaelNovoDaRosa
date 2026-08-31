@@ -1,0 +1,143 @@
+{
+  "name": "Agente Financeiro — Trigger e Polling",
+  "nodes": [
+    {
+      "id": "trigger-cron",
+      "name": "Agendador (Cron)",
+      "type": "n8n-nodes-base.cron",
+      "parameters": {
+        "triggerTimes": {
+          "item": [{ "mode": "everyDay", "hour": 8 }]
+        }
+      },
+      "position": [100, 300]
+    },
+    {
+      "id": "trigger-webhook",
+      "name": "Webhook Externo",
+      "type": "n8n-nodes-base.webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "analise-trigger",
+        "responseMode": "onReceived"
+      },
+      "position": [100, 500]
+    },
+    {
+      "id": "set-defaults",
+      "name": "Definir Parâmetros",
+      "type": "n8n-nodes-base.set",
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "empresa", "value": "Petrobras" },
+            { "name": "simbolo", "value": "PBR" },
+            { "name": "data_inicio", "value": "2024-01-01" },
+            { "name": "data_fim", "value": "2024-12-31" },
+            { "name": "tipo_analise", "value": "completa" }
+          ]
+        }
+      },
+      "position": [320, 400]
+    },
+    {
+      "id": "post-analise",
+      "name": "POST /webhook/analise",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8000/webhook/analise",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_SECRET_TOKEN}}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "body": "={{ JSON.stringify({ empresa: $json.empresa, simbolo: $json.simbolo, data_inicio: $json.data_inicio, data_fim: $json.data_fim, tipo_analise: $json.tipo_analise }) }}"
+      },
+      "position": [540, 400]
+    },
+    {
+      "id": "wait-5s",
+      "name": "Aguardar 5 segundos",
+      "type": "n8n-nodes-base.wait",
+      "parameters": { "amount": 5, "unit": "seconds" },
+      "position": [740, 400]
+    },
+    {
+      "id": "poll-status",
+      "name": "GET Status do Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "GET",
+        "url": "=http://app:8000/webhook/analise/{{$node[\"POST /webhook/analise\"].json.job_id}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.API_SECRET_TOKEN}}" }
+          ]
+        }
+      },
+      "position": [940, 400]
+    },
+    {
+      "id": "check-completed",
+      "name": "Verificar Status",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "completed"
+            }
+          ]
+        }
+      },
+      "position": [1140, 400]
+    },
+    {
+      "id": "notify-success",
+      "name": "Notificação de Sucesso",
+      "type": "n8n-nodes-base.slack",
+      "parameters": {
+        "channel": "#analise-financeira",
+        "text": "=✅ Análise concluída para *{{$node[\"Definir Parâmetros\"].json.empresa}}*!\n• Risco: {{$json.result.risco}}\n• Status: {{$json.status}}\n• Job ID: {{$json.job_id}}"
+      },
+      "position": [1340, 300]
+    },
+    {
+      "id": "retry-or-fail",
+      "name": "Aguardar e Tentar Novamente",
+      "type": "n8n-nodes-base.wait",
+      "parameters": { "amount": 10, "unit": "seconds" },
+      "position": [1340, 500]
+    }
+  ],
+  "connections": {
+    "Agendador (Cron)": { "main": [[{ "node": "Definir Parâmetros", "type": "main", "index": 0 }]] },
+    "Webhook Externo": { "main": [[{ "node": "Definir Parâmetros", "type": "main", "index": 0 }]] },
+    "Definir Parâmetros": { "main": [[{ "node": "POST /webhook/analise", "type": "main", "index": 0 }]] },
+    "POST /webhook/analise": { "main": [[{ "node": "Aguardar 5 segundos", "type": "main", "index": 0 }]] },
+    "Aguardar 5 segundos": { "main": [[{ "node": "GET Status do Job", "type": "main", "index": 0 }]] },
+    "GET Status do Job": { "main": [[{ "node": "Verificar Status", "type": "main", "index": 0 }]] },
+    "Verificar Status": {
+      "main": [
+        [{ "node": "Notificação de Sucesso", "type": "main", "index": 0 }],
+        [{ "node": "Aguardar e Tentar Novamente", "type": "main", "index": 0 }]
+      ]
+    },
+    "Aguardar e Tentar Novamente": { "main": [[{ "node": "GET Status do Job", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "description": "Fluxo n8n: dispara análise financeira via webhook/cron, faz polling do status e notifica conclusão via Slack."
+  }
+}
