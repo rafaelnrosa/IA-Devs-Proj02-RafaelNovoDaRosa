@@ -5,6 +5,9 @@
 ## Overview
 
 Plano de implementação do Agente de Análise Financeira: sistema híbrido baseado em LangGraph + FastAPI com coleta de dados via FinancialAPI_Tool (yfinance + Alpha Vantage), RAG Engine (ChromaDB), SafetyGuard contra prompt injection, observabilidade correlacionada (structlog + OpenTelemetry + Prometheus), pipeline CI/CD com análise de logs por IA e automação low-code via n8n.
+Link Kanbam projects Github: https://github.com/users/rafaelnrosa/projects/2/views/1
+Link Vídeo: https://drive.google.com/file/d/18qn4MQulBFWeyqd3KsjbYtafkiHOpGOK/view?usp=drive_link
+Link Github: https://github.com/rafaelnrosa/IA-Devs-Proj02-RafaelNovoDaRosa
 
 ## Task Dependency Graph
 
